@@ -1,9 +1,17 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("Defina SECRET_KEY no arquivo .env")
 from passlib.context import CryptContext
 from jose import jwt
 from datetime import datetime, timedelta
 
 
-SECRET_KEY = "troque-essa-chave-depois"
+SECRET_KEY = "b94d2a3ae9c5b7b194cec7eea31c99bcaed890989db2c99b05328b3d7d8a6a45"
 
 ALGORITHM = "HS256"
 

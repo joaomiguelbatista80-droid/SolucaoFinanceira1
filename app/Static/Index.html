@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solução Financeira IA</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9; --card: #ffffff; --text: #1c2430; --muted: #6b7686; --border: #e3e8ef;
+    --primary: #1f6feb; --primary-text: #ffffff;
+    --good: #1a9f5b; --warn: #d98a00; --bad: #d64545; --info: #3b82c4;
+    --bubble-user: #1f6feb; --bubble-bot: #eef1f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --card: #1b2129; --text: #e8edf3; --muted: #93a0b2; --border: #2b3440;
+      --primary: #4c8dff; --primary-text: #0b1220;
+      --good: #3ecf8e; --warn: #f0b429; --bad: #ff6b6b; --info: #6aa9e9;
+      --bubble-user: #2f6fe0; --bubble-bot: #262e39;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* Login */
+  #auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .auth-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+              padding: 28px; width: 100%; max-width: 380px; }
+  .auth-box h1 { margin: 0 0 4px; font-size: 22px; }
+  .auth-box p.sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tabs button { flex: 1; padding: 8px; border: 1px solid var(--border); background: transparent;
+                 border-radius: 8px; cursor: pointer; }
+  .tabs button.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+                  background: var(--card); }
+  .btn { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card);
+         cursor: pointer; }
+  .btn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); font-weight: 600; }
+  .btn.block { width: 100%; margin-top: 16px; }
+  .error { color: var(--bad); font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  /* Cabeçalho */
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+           padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+  header h1 { margin: 0; font-size: 18px; }
+  header .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  header input[type=month] { width: auto; }
+
+  /* Layout */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi .label { font-size: 13px; color: var(--muted); }
+  .kpi .value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .chart-box { position: relative; height: 260px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 30px 0; text-align: center; }
+
+  /* Índice */
+  .index-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .score { font-size: 46px; font-weight: 800; line-height: 1; }
+  .level { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+           border: 1px solid currentColor; }
+  .comp { margin: 10px 0; }
+  .comp .row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .bar { height: 8px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+  .comp.weak .bar > span { background: var(--warn); }
+  .comp.weak .row b::after { content: " • ponto mais fraco"; color: var(--warn); font-weight: 500; }
+  .status-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  /* Tabela */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--bad); color: #fff; }
+  .table-wrap { overflow-x: auto; }
+  .mini { padding: 3px 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border);
+          background: transparent; cursor: pointer; margin-left: 4px; }
+  .mini.danger { color: var(--bad); }
+  td.acts { white-space: nowrap; text-align: right; }
+
+  /* Chat */
+  .chat { position: sticky; top: 16px; display: flex; flex-direction: column; height: calc(100vh - 100px); min-height: 420px; padding: 0; }
+  @media (max-width: 1000px) { .chat { position: static; height: 520px; } }
+  .chat h2 { padding: 14px 16px 0; }
+  #messages { flex: 1; overflow-y: auto; padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--bubble-user); color: #fff; }
+  .msg.bot { align-self: flex-start; background: var(--bubble-bot); }
+  .msg .meta { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
+  .chip { font-size: 12px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--border);
+          background: transparent; cursor: pointer; }
+  .chat form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+
+  dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--text);
+           padding: 20px; width: min(420px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 6px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="auth">
+  <div class="auth-box">
+    <h1>Solução Financeira IA</h1>
+    <p class="sub">Organize suas finanças e converse com o assistente.</p>
+    <div class="tabs">
+      <button id="tab-login" class="active" type="button">Entrar</button>
+      <button id="tab-register" type="button">Criar conta</button>
+    </div>
+    <form id="auth-form">
+      <div id="name-wrap" class="hidden">
+        <label for="a-name">Nome</label>
+        <input id="a-name" autocomplete="name">
+      </div>
+      <label for="a-email">E-mail</label>
+      <input id="a-email" type="email" required autocomplete="email">
+      <label for="a-pass">Senha</label>
+      <input id="a-pass" type="password" required autocomplete="current-password">
+      <button class="btn primary block" id="auth-submit" type="submit">Entrar</button>
+      <div class="error" id="auth-error"></div>
+    </form>
+  </div>
+</section>
+
+<!-- APP -->
+<section id="app" class="hidden">
+  <header>
+    <h1>Solução Financeira IA</h1>
+    <div class="actions">
+      <input type="month" id="month" aria-label="Mês analisado">
+      <button class="btn primary" id="btn-add" type="button">+ Lançamento</button>
+      <button class="btn" id="btn-logout" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <div class="grid4">
+        <div class="card kpi"><div class="label">Receitas</div><div class="value" id="k-income">—</div></div>
+        <div class="card kpi"><div class="label">Despesas</div><div class="value" id="k-expenses">—</div></div>
+        <div class="card kpi"><div class="label">Parcelas de dívidas</div><div class="value" id="k-debtpay">—</div></div>
+        <div class="card kpi"><div class="label">Saldo do mês</div><div class="value" id="k-balance">—</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h2>Índice de Maturidade Financeira</h2>
+          <div id="index-box"></div>
+        </div>
+        <div class="card">
+          <h2>Despesas por categoria</h2>
+          <div class="chart-box"><canvas id="chart-cat"></canvas></div>
+          <div class="empty hidden" id="cat-empty">Sem despesas neste mês.</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <h2>Receitas × despesas (últimos 6 meses)</h2>
+        <div class="chart-box"><canvas id="chart-evo"></canvas></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <h2>Lançamentos do mês</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead>
+            <tbody id="tx-body"></tbody>
+          </table>
+        </div>
+        <div class="empty hidden" id="tx-empty">Nenhum lançamento neste mês.</div>
+      </div>
+
+      <div class="card">
+        <h2>Dívidas em aberto</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Credor</th><th class="num">Saldo devedor</th><th class="num">Parcela</th><th>Vencimento</th><th></th><th></th></tr></thead>
+            <tbody id="debts-body"></tbody>
+          </table>
+        </div>
+        <div class="empty hidden" id="debts-empty">Nenhuma dívida em aberto.</div>
+      </div>
+    </div>
+
+    <aside class="card chat">
+      <h2>Assistente financeiro</h2>
+      <div id="messages"></div>
+      <div class="chips" id="chips"></div>
+      <form id="chat-form">
+        <input id="chat-input" placeholder="Pergunte sobre suas finanças…" autocomplete="off">
+        <button class="btn primary" type="submit" id="chat-send">Enviar</button>
+      </form>
+    </aside>
+  </main>
+</section>
+
+<!-- NOVO LANÇAMENTO -->
+<dialog id="dlg">
+  <form id="add-form">
+    <h3 id="dlg-title">Novo lançamento</h3>
+    <label for="f-type">Tipo</label>
+    <select id="f-type">
+      <option value="income">Receita</option>
+      <option value="expense">Despesa</option>
+      <option value="debt">Dívida</option>
+    </select>
+
+    <div id="grp-tx">
+      <label for="f-desc">Descrição</label>
+      <input id="f-desc">
+      <div class="row2">
+        <div><label for="f-amount">Valor (R$)</label><input id="f-amount" type="number" step="0.01" min="0"></div>
+        <div><label for="f-date">Data</label><input id="f-date" type="date"></div>
+      </div>
+      <label for="f-cat">Categoria</label>
+      <input id="f-cat" placeholder="Ex.: Alimentação, Salário">
+    </div>
+
+    <div id="grp-debt" class="hidden">
+      <div class="row2">
+        <div><label for="d-creditor">Credor</label><input id="d-creditor"></div>
+        <div><label for="d-desc">Descrição</label><input id="d-desc"></div>
+      </div>
+      <div class="row2">
+        <div><label for="d-total">Valor total (R$)</label><input id="d-total" type="number" step="0.01" min="0"></div>
+        <div><label for="d-remaining">Saldo devedor (R$)</label><input id="d-remaining" type="number" step="0.01" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label for="d-payment">Parcela mensal (R$)</label><input id="d-payment" type="number" step="0.01" min="0"></div>
+        <div><label for="d-interest">Juros (% a.m.)</label><input id="d-interest" type="number" step="0.01" min="0" value="0"></div>
+      </div>
+      <label for="d-due">Vencimento</label>
+      <input id="d-due" type="date">
+    </div>
+
+    <div class="error" id="add-error"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" id="add-cancel">Cancelar</button>
+      <button class="btn primary" type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+
+const $ = (s) => document.querySelector(s);
+const brl = (v) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v) || 0);
+const todayStr = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
+const COMP_LABELS = { poupanca: "Poupança", gastos: "Controle de gastos", endividamento: "Endividamento", pontualidade: "Pontualidade" };
+const LEVEL_COLORS = { "Crítico": "var(--bad)", "Frágil": "var(--warn)", "Em construção": "var(--info)", "Saudável": "var(--good)", "Sem dados": "var(--muted)" };
+const STATUS_TEXT = {
+  deficit: "Atenção: neste mês você gastou mais do que ganhou.",
+  debt: "Você tem dívidas em aberto. Acompanhe as parcelas.",
+  positive: "Mês positivo e sem dívidas em aberto.",
+  no_data: "Ainda não há lançamentos neste mês.",
+};
+const PALETTE = ["#4c8dff", "#3ecf8e", "#f0b429", "#ff6b6b", "#a78bfa", "#2dd4bf", "#fb923c", "#94a3b8"];
+
+let token = localStorage.getItem("token");
+let chartCat = null, chartEvo = null;
+let chatHistory = [];
+let authMode = "login";
+let editingDebtId = null;
+let editingTx = null; // { kind: "income" | "expense", id }
+
+/* ---------- API ---------- */
+async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) };
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && token) {
+    logout();
+    throw new Error("Sessão expirada. Entre novamente.");
+  }
+  if (!res.ok) {
+    let msg = "Erro " + res.status;
+    try {
+      const j = await res.json();
+      if (typeof j.detail === "string") msg = j.detail;
+      else if (Array.isArray(j.detail)) msg = j.detail.map((d) => d.msg).join("; ");
+    } catch (_) {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+/* ---------- Autenticação ---------- */
+function setAuthMode(mode) {
+  authMode = mode;
+  $("#tab-login").classList.toggle("active", mode === "login");
+  $("#tab-register").classList.toggle("active", mode === "register");
+  $("#name-wrap").classList.toggle("hidden", mode === "login");
+  $("#auth-submit").textContent = mode === "login" ? "Entrar" : "Criar conta";
+  $("#auth-error").textContent = "";
+}
+$("#tab-login").onclick = () => setAuthMode("login");
+$("#tab-register").onclick = () => setAuthMode("register");
+
+$("#auth-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#auth-error").textContent = "";
+  const email = $("#a-email").value.trim();
+  const password = $("#a-pass").value;
+  try {
+    if (authMode === "register") {
+      const name = $("#a-name").value.trim();
+      if (!name) throw new Error("Informe seu nome.");
+      await api("/auth/register", { method: "POST", body: JSON.stringify({ name, email, password }) });
+    }
+    const data = await api("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    token = data.access_token;
+    localStorage.setItem("token", token);
+    showApp();
+  } catch (err) {
+    $("#auth-error").textContent = err.message;
+  }
+});
+
+function logout() {
+  token = null;
+  localStorage.removeItem("token");
+  chatHistory = [];
+  $("#messages").innerHTML = "";
+  $("#app").classList.add("hidden");
+  $("#auth").classList.remove("hidden");
+}
+$("#btn-logout").onclick = logout;
+
+function showApp() {
+  $("#auth").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+  if (!$("#month").value) {
+    const d = new Date();
+    $("#month").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }
+  if (!$("#messages").children.length) {
+    addMsg("bot", "Olá! Sou seu assistente financeiro. Posso explicar seu índice de maturidade, seu saldo e suas dívidas.");
+  }
+  loadDashboard();
+}
+
+/* ---------- Dashboard ---------- */
+async function loadDashboard() {
+  const [year, month] = $("#month").value.split("-").map(Number);
+  const q = `?year=${year}&month=${month}`;
+  try {
+    const [summary, index, cats, evo, debts, incomes, expenses] = await Promise.all([
+      api("/financial-summary" + q),
+      api("/financial-summary/maturity-index" + q),
+      api("/financial-summary/expenses-by-category" + q),
+      api("/financial-summary/monthly-evolution" + q + "&months=6"),
+      api("/debts/"),
+      api("/incomes/"),
+      api("/expenses/"),
+    ]);
+    renderKpis(summary);
+    renderIndex(index, summary);
+    renderCategories(cats);
+    renderEvolution(evo);
+    renderDebts(debts);
+    renderTransactions(incomes, expenses, year, month);
+  } catch (err) {
+    if (token) alert("Não foi possível carregar o dashboard: " + err.message);
+  }
+}
+
+function renderKpis(s) {
+  $("#k-income").textContent = brl(s.total_income);
+  $("#k-expenses").textContent = brl(s.total_expenses);
+  $("#k-debtpay").textContent = brl(s.debt_payments);
+  const el = $("#k-balance");
+  el.textContent = brl(s.monthly_balance);
+  el.style.color = Number(s.monthly_balance) < 0 ? "var(--bad)" : "var(--good)";
+}
+
+function renderIndex(idx, s) {
+  const box = $("#index-box");
+  box.innerHTML = "";
+  if (!idx.components || !Object.keys(idx.components).length) {
+    box.innerHTML = '<div class="empty">Cadastre as receitas do mês para calcular o índice.</div>';
+    return;
+  }
+  const color = LEVEL_COLORS[idx.level] || "var(--text)";
+  const top = document.createElement("div");
+  top.className = "index-top";
+  top.innerHTML = `<div class="score" style="color:${color}">${idx.score}</div>
+    <div><div class="level" style="color:${color}"></div><div class="status-note"></div></div>`;
+  top.querySelector(".level").textContent = idx.level;
+  top.querySelector(".status-note").textContent = "de 100 pontos";
+  box.appendChild(top);
+
+  for (const [key, val] of Object.entries(idx.components)) {
+    const div = document.createElement("div");
+    div.className = "comp" + (key === idx.weakest ? " weak" : "");
+    div.innerHTML = `<div class="row"><b></b><span></span></div><div class="bar"><span></span></div>`;
+    div.querySelector("b").textContent = COMP_LABELS[key] || key;
+    div.querySelector(".row span").textContent = `${val}/25`;
+    div.querySelector(".bar span").style.width = Math.max(0, Math.min(100, (val / 25) * 100)) + "%";
+    box.appendChild(div);
+  }
+  const note = document.createElement("div");
+  note.className = "status-note";
+  note.textContent = STATUS_TEXT[s.financial_status] || "";
+  box.appendChild(note);
+}
+
+function chartColors() {
+  const css = getComputedStyle(document.documentElement);
+  return { text: css.getPropertyValue("--muted").trim() || "#6b7686", grid: css.getPropertyValue("--border").trim() || "#e3e8ef" };
+}
+
+function renderCategories(cats) {
+  const empty = !cats.length;
+  $("#cat-empty").classList.toggle("hidden", !empty);
+  $("#chart-cat").parentElement.classList.toggle("hidden", empty);
+  if (chartCat) { chartCat.destroy(); chartCat = null; }
+  if (empty || typeof Chart === "undefined") return;
+  const c = chartColors();
+  chartCat = new Chart($("#chart-cat"), {
+    type: "doughnut",
+    data: {
+      labels: cats.map((x) => x.category),
+      datasets: [{ data: cats.map((x) => Number(x.total)), backgroundColor: cats.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 0 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "right", labels: { color: c.text } },
+        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${brl(ctx.parsed)}` } },
+      },
+    },
+  });
+}
+
+function renderEvolution(evo) {
+  if (chartEvo) { chartEvo.destroy(); chartEvo = null; }
+  if (typeof Chart === "undefined") {
+    $("#chart-evo").parentElement.innerHTML = '<div class="empty">Não foi possível carregar a biblioteca de gráficos (verifique a internet).</div>';
+    return;
+  }
+  const c = chartColors();
+  chartEvo = new Chart($("#chart-evo"), {
+    type: "bar",
+    data: {
+      labels: evo.map((x) => `${String(x.month).padStart(2, "0")}/${x.year}`),
+      datasets: [
+        { label: "Receitas", data: evo.map((x) => Number(x.income)), backgroundColor: "#3ecf8e" },
+        { label: "Despesas", data: evo.map((x) => Number(x.expenses)), backgroundColor: "#ff6b6b" },
+      ],
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { color: c.text }, grid: { display: false } },
+        y: { ticks: { color: c.text, callback: (v) => brl(v) }, grid: { color: c.grid }, beginAtZero: true },
+      },
+      plugins: {
+        legend: { labels: { color: c.text } },
+        tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${brl(ctx.parsed.y)}` } },
+      },
+    },
+  });
+}
+
+function renderTransactions(incomes, expenses, year, month) {
+  const prefix = `${year}-${String(month).padStart(2, "0")}`;
+  const rows = [
+    ...incomes.map((t) => ({ ...t, kind: "income" })),
+    ...expenses.map((t) => ({ ...t, kind: "expense" })),
+  ]
+    .filter((t) => t.date && t.date.startsWith(prefix))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+
+  const body = $("#tx-body");
+  body.innerHTML = "";
+  $("#tx-empty").classList.toggle("hidden", rows.length > 0);
+
+  for (const t of rows) {
+    const tr = document.createElement("tr");
+    const isIncome = t.kind === "income";
+    const cells = [t.date.split("-").reverse().join("/"), isIncome ? "Receita" : "Despesa", t.description, t.category, brl(t.amount)];
+    cells.forEach((text, i) => {
+      const td = document.createElement("td");
+      if (i === 4) td.className = "num";
+      if (i === 1 || i === 4) td.style.color = isIncome ? "var(--good)" : "var(--bad)";
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    const tdActs = document.createElement("td");
+    tdActs.className = "acts";
+    const mk = (label, cls, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mini" + (cls ? " " + cls : "");
+      b.textContent = label;
+      b.onclick = fn;
+      tdActs.appendChild(b);
+    };
+    mk("Editar", "", () => openEditTx(t));
+    mk("Excluir", "danger", () => deleteTx(t));
+    tr.appendChild(tdActs);
+    body.appendChild(tr);
+  }
+}
+
+function txBase(kind) { return kind === "income" ? "/incomes/" : "/expenses/"; }
+
+function openEditTx(t) {
+  $("#add-form").reset();
+  editingTx = { kind: t.kind, id: t.id };
+  $("#f-type").value = t.kind;
+  $("#f-type").disabled = true;
+  syncAddType();
+  $("#dlg-title").textContent = t.kind === "income" ? "Editar receita" : "Editar despesa";
+  $("#f-desc").value = t.description;
+  $("#f-amount").value = t.amount;
+  $("#f-date").value = t.date;
+  $("#f-cat").value = t.category;
+  $("#add-error").textContent = "";
+  dlg.showModal();
+}
+
+async function deleteTx(t) {
+  const nome = t.kind === "income" ? "receita" : "despesa";
+  if (!confirm(`Excluir a ${nome} "${t.description}"? Essa ação não pode ser desfeita.`)) return;
+  try {
+    await api(txBase(t.kind) + t.id, { method: "DELETE" });
+    loadDashboard();
+  } catch (err) { alert("Não foi possível excluir: " + err.message); }
+}
+
+function renderDebts(debts) {
+  const body = $("#debts-body");
+  body.innerHTML = "";
+  const open = debts.filter((d) => d.status !== "quitada" && Number(d.remaining_amount) > 0);
+  $("#debts-empty").classList.toggle("hidden", open.length > 0);
+  const today = todayStr();
+  for (const d of open) {
+    const tr = document.createElement("tr");
+    const overdue = d.due_date && d.due_date < today;
+    const cells = [d.creditor, brl(d.remaining_amount), brl(d.monthly_payment), d.due_date ? d.due_date.split("-").reverse().join("/") : "—"];
+    cells.forEach((text, i) => {
+      const td = document.createElement("td");
+      if (i === 1 || i === 2) td.className = "num";
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    const tdBadge = document.createElement("td");
+    if (overdue) {
+      const b = document.createElement("span");
+      b.className = "badge";
+      b.textContent = "Vencida";
+      tdBadge.appendChild(b);
+    }
+    tr.appendChild(tdBadge);
+
+    const tdActs = document.createElement("td");
+    tdActs.className = "acts";
+    const mk = (label, cls, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mini" + (cls ? " " + cls : "");
+      b.textContent = label;
+      b.onclick = fn;
+      tdActs.appendChild(b);
+    };
+    mk("Editar", "", () => openEditDebt(d));
+    mk("Quitar", "", () => payOffDebt(d));
+    mk("Excluir", "danger", () => deleteDebt(d));
+    tr.appendChild(tdActs);
+    body.appendChild(tr);
+  }
+}
+
+$("#month").addEventListener("change", loadDashboard);
+
+/* ---------- Novo lançamento ---------- */
+const dlg = $("#dlg");
+function syncAddType() {
+  const isDebt = $("#f-type").value === "debt";
+  $("#grp-debt").classList.toggle("hidden", !isDebt);
+  $("#grp-tx").classList.toggle("hidden", isDebt);
+}
+$("#f-type").addEventListener("change", syncAddType);
+function resetDialogMode() {
+  editingDebtId = null;
+  editingTx = null;
+  $("#f-type").disabled = false;
+  $("#dlg-title").textContent = "Novo lançamento";
+}
+dlg.addEventListener("close", resetDialogMode);
+
+function openEditDebt(d) {
+  $("#add-form").reset();
+  editingDebtId = d.id;
+  $("#f-type").value = "debt";
+  $("#f-type").disabled = true;
+  syncAddType();
+  $("#dlg-title").textContent = "Editar dívida";
+  $("#d-creditor").value = d.creditor;
+  $("#d-desc").value = d.description;
+  $("#d-total").value = d.total_amount;
+  $("#d-remaining").value = d.remaining_amount;
+  $("#d-payment").value = d.monthly_payment;
+  $("#d-interest").value = d.interest_rate;
+  $("#d-due").value = d.due_date || "";
+  $("#add-error").textContent = "";
+  dlg.showModal();
+}
+
+async function payOffDebt(d) {
+  if (!confirm(`Marcar a dívida com ${d.creditor} como quitada?`)) return;
+  try {
+    await api("/debts/" + d.id, { method: "PUT", body: JSON.stringify({ remaining_amount: 0 }) });
+    loadDashboard();
+  } catch (err) { alert("Não foi possível quitar: " + err.message); }
+}
+
+async function deleteDebt(d) {
+  if (!confirm(`Excluir a dívida com ${d.creditor}? Essa ação não pode ser desfeita.`)) return;
+  try {
+    await api("/debts/" + d.id, { method: "DELETE" });
+    loadDashboard();
+  } catch (err) { alert("Não foi possível excluir: " + err.message); }
+}
+
+$("#btn-add").onclick = () => {
+  resetDialogMode();
+  $("#add-form").reset();
+  $("#f-date").value = todayStr();
+  $("#add-error").textContent = "";
+  syncAddType();
+  dlg.showModal();
+};
+$("#add-cancel").onclick = () => dlg.close();
+
+$("#add-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#add-error").textContent = "";
+  const type = $("#f-type").value;
+  try {
+    if (type === "debt") {
+      const total = parseFloat($("#d-total").value);
+      const remaining = parseFloat($("#d-remaining").value);
+      const payment = parseFloat($("#d-payment").value || "0");
+      if (!$("#d-creditor").value.trim() || !$("#d-desc").value.trim()) throw new Error("Preencha credor e descrição.");
+      if (!(total > 0) || !(remaining >= 0)) throw new Error("Informe o valor total e o saldo devedor.");
+      const payload = {
+        creditor: $("#d-creditor").value.trim(),
+        description: $("#d-desc").value.trim(),
+        total_amount: total,
+        remaining_amount: remaining,
+        monthly_payment: payment,
+        interest_rate: parseFloat($("#d-interest").value || "0"),
+      };
+      const due = $("#d-due").value;
+      if (editingDebtId) {
+        // A API de atualização não aceita campos nulos: só envia o vencimento se preenchido.
+        if (due) payload.due_date = due;
+        await api("/debts/" + editingDebtId, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        payload.due_date = due || null;
+        await api("/debts/", { method: "POST", body: JSON.stringify(payload) });
+      }
+    } else {
+      const amount = parseFloat($("#f-amount").value);
+      if (!$("#f-desc").value.trim() || !$("#f-cat").value.trim()) throw new Error("Preencha descrição e categoria.");
+      if (!(amount > 0)) throw new Error("Informe um valor maior que zero.");
+      const payload = {
+        description: $("#f-desc").value.trim(),
+        amount,
+        category: $("#f-cat").value.trim(),
+        date: $("#f-date").value || todayStr(),
+      };
+      if (editingTx) {
+        await api(txBase(editingTx.kind) + editingTx.id, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        await api(txBase(type), { method: "POST", body: JSON.stringify(payload) });
+      }
+    }
+    dlg.close();
+    loadDashboard();
+  } catch (err) {
+    $("#add-error").textContent = err.message;
+  }
+});
+
+/* ---------- Chat ---------- */
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function addMsg(role, text, meta) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  if (role === "bot") div.innerHTML = escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  else div.textContent = text;
+  if (meta && meta.mode) {
+    const m = document.createElement("span");
+    m.className = "meta";
+    const tools = meta.tools && meta.tools.length ? " · dados: " + meta.tools.join(", ") : "";
+    m.textContent = (meta.mode === "ia" ? "Resposta da IA" : "Modo demonstração") + tools;
+    div.appendChild(m);
+  }
+  const box = $("#messages");
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+async function sendChat(text) {
+  text = text.trim();
+  if (!text) return;
+  addMsg("user", text);
+  const typing = addMsg("bot", "Pensando…");
+  $("#chat-send").disabled = true;
+  try {
+    const r = await api("/chat", { method: "POST", body: JSON.stringify({ message: text, history: chatHistory.slice(-10) }) });
+    typing.remove();
+    addMsg("bot", r.reply, { mode: r.mode, tools: r.tools_used });
+    chatHistory.push({ role: "user", content: text }, { role: "assistant", content: r.reply });
+  } catch (err) {
+    typing.remove();
+    addMsg("bot", "Não consegui responder agora: " + err.message);
+  } finally {
+    $("#chat-send").disabled = false;
+  }
+}
+
+$("#chat-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("#chat-input");
+  const text = input.value;
+  input.value = "";
+  sendChat(text);
+});
+
+["Por que meu índice está assim?", "Como está meu saldo este mês?", "Quais dívidas devo priorizar?"].forEach((q) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.textContent = q;
+  b.onclick = () => sendChat(q);
+  $("#chips").appendChild(b);
+});
+
+/* ---------- Início ---------- */
+if (token) showApp();
+</script>
+</body>
+</html>
